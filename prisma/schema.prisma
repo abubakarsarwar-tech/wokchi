@@ -1,0 +1,236 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+   id           String   @id @default(cuid())
+   sessionToken String   @unique
+   userId       String
+   expires      DateTime
+   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  password      String?
+  image         String?
+  role          String    @default("CUSTOMER") // ADMIN, STAFF, CUSTOMER
+  phone         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  orders        Order[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model RestaurantSettings {
+  id                       String   @id @default(cuid())
+  name                     String   @default("Wokchi Restaurant")
+  tagline                  String   @default("Authentic Asian Flavors & Delicious Fast Food")
+  logo                     String   @default("/logo.png")
+  bannerImage              String   @default("/hero-bg.jpg")
+  phone                    String   @default("+1 (555) 123-4567")
+  email                    String   @default("contact@wokchi.com")
+  address                  String   @default("123 Culinary Ave, Foodville, NY 10001")
+  currency                 String   @default("USD")
+  currencySymbol           String   @default("$")
+  whatsappNumber           String   @default("+15551234567")
+  whatsappMessageTemplate  String   @default("Hello Wokchi, I would like to place an order:")
+  deliveryRadiusKm         Float    @default(15.0)
+  deliveryFee              Float    @default(3.99)
+  freeDeliveryThreshold    Float    @default(50.00)
+  minOrderAmount           Float    @default(10.00)
+  isOpen                   Boolean  @default(true)
+  taxRate                  Float    @default(8.5) // percentage
+  openingHours             String   @default("Mon-Sun: 10:00 AM - 11:00 PM")
+  googleMapsApiKey         String   @default("")
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+}
+
+model Banner {
+  id          String   @id @default(cuid())
+  title       String
+  subtitle    String?
+  image       String
+  link        String?
+  buttonText  String   @default("Order Now")
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  image       String?
+  description String?
+  order       Int       @default(0)
+  isActive    Boolean   @default(true)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id               String            @id @default(cuid())
+  name             String
+  slug             String            @unique
+  description      String?
+  price            Float
+  comparePrice     Float?
+  image            String
+  images           String?           // JSON array of images
+  categoryId       String
+  category         Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  isFeatured       Boolean           @default(false)
+  isAvailable      Boolean           @default(true)
+  stock            Int               @default(100)
+  calories         Int?
+  preparationTime  Int?              // in minutes
+  variants         ProductVariant[]
+  modifiers        ProductModifier[]
+  orderItems       OrderItem[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model ProductVariant {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String   // e.g. "Medium", "Large", "Spicy"
+  price     Float    // price override or extra
+  stock     Int      @default(50)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProductModifier {
+  id          String                  @id @default(cuid())
+  productId   String
+  product     Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name        String                  // e.g. "Choose Toppings", "Extra Sauce"
+  required    Boolean                 @default(false)
+  type        String                  @default("SINGLE") // SINGLE, MULTIPLE
+  options     ProductModifierOption[]
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+}
+
+model ProductModifierOption {
+  id          String          @id @default(cuid())
+  modifierId  String
+  modifier    ProductModifier @relation(fields: [modifierId], references: [id], onDelete: Cascade)
+  name        String          // e.g. "Extra Cheese", "Mushrooms"
+  price       Float           @default(0.0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model Coupon {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  discountType    String   @default("PERCENTAGE") // PERCENTAGE, FIXED
+  discountValue   Float    // e.g. 15 for 15% or 5 for $5
+  minOrderAmount  Float    @default(0.0)
+  maxDiscount     Float?
+  usageLimit      Int?
+  usedCount       Int      @default(0)
+  expiresAt       DateTime?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName    String
+  customerPhone   String
+  customerEmail   String?
+  deliveryAddress String
+  latitude        Float?
+  longitude       Float?
+  status          String      @default("PENDING") // PENDING, PREPARING, OUT_FOR_DELIVERY, DELIVERED, CANCELLED
+  orderType       String      @default("DELIVERY") // DELIVERY, PICKUP, DINE_IN
+  subtotal        Float
+  deliveryFee     Float       @default(0.0)
+  discountAmount  Float       @default(0.0)
+  taxAmount       Float       @default(0.0)
+  total           Float
+  paymentMethod   String      @default("CASH_ON_DELIVERY") // CASH_ON_DELIVERY, ONLINE_PAYMENT, WHATSAPP
+  paymentStatus   String      @default("PENDING") // PENDING, PAID
+  notes           String?
+  couponCode      String?
+  items           OrderItem[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model OrderItem {
+  id               String   @id @default(cuid())
+  orderId          String
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productName      String
+  price            Float
+  quantity         Int
+  selectedVariants String?  // JSON string of variants
+  selectedModifiers String? // JSON string of modifiers
+  totalPrice       Float
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model HomepageSection {
+  id       String   @id @default(cuid())
+  title    String
+  type     String   // FEATURED_GRID, CATEGORY_SLIDER, PROMO_BANNER, BEST_SELLERS
+  order    Int      @default(0)
+  isActive Boolean  @default(true)
+  config   String?  // JSON configuration
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
